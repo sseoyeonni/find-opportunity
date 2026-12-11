@@ -112,7 +112,6 @@ def parse_detail(html, url, collected_at):
         for tag in body.find_all(["script", "style"]):
             tag.decompose()
         text = body.get_text(" ", strip=True)
-    # 연락처를 제거하고 중복 없는 검색 단어 목록 생성
     text = re.sub(r"https?://\S+|[\w.+-]+@[\w.-]+|\b\d[\d-]{6,}\d\b", " ", text)
     tokens = []
     for word in re.findall(r"[A-Za-z0-9]+|[가-힣]+", text):
@@ -160,7 +159,6 @@ def save_data(df, path):
 
 
 def fetch_page(session, url):
-    # 요청 간격을 두고 오류가 나면 한 번만 재시도
     for attempt in range(2):
         time.sleep(3.1)
         try:
@@ -226,7 +224,6 @@ def collect_opportunities(engine="requests", max_pages=20, limit=200, browser="c
         seen = []
         seen_posts = []
         stamp = datetime.now(KST).isoformat(timespec="seconds")
-        # 접수중과 마감임박 공고를 함께 확인
         for mode in ["ing", "soon"]:
             for page in range(1, max_pages + 1):
                 if progress_bar is not None:
@@ -271,7 +268,6 @@ def collect_opportunities(engine="requests", max_pages=20, limit=200, browser="c
 
 
 def refresh_data(path, progress_bar=None):
-    # 여러 접속자가 동시에 같은 파일을 갱신하지 않도록 확인
     if not REFRESH_LOCK.acquire(blocking=False):
         raise ValueError("다른 수집이 진행 중입니다. 잠시 후 다시 눌러 주세요.")
     try:
