@@ -68,7 +68,6 @@ def count_fields_and_deadlines(df):
         for category in item["categories"]:
             fields.append(category)
         day = datetime.strptime(item["end_date"], "%Y-%m-%d").date()
-        # weekday(): 월요일 0, 화요일 1, ..., 일요일 6
         monday = day - timedelta(days=day.weekday())
         weeks.append(monday)
     field_count = Counter(fields)
@@ -193,7 +192,6 @@ def read_conditions(data):
             days = st.slider("마감까지 최소 여유 (일)", 0, 30, 7)
             submitted = st.form_submit_button("내 조건으로 추천받기", use_container_width=True)
         st.caption("분야·키워드를 비우면 점수 없이 마감일 순으로 보여줍니다.")
-    # 입력값을 이름과 값으로 묶어서 전달
     conditions = {
         "target": target, "kinds": kinds, "categories": fields,
         "keyword_text": keywords, "min_days": days
