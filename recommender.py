@@ -40,7 +40,6 @@ def validate_dataset(df):
     result = df[DATA_COLUMNS].copy()
     if result.empty:
         return result
-    # CSV에 문자열로 저장된 목록 복원
     for column in LIST_COLUMNS:
         values = []
         for value in result[column]:
@@ -103,7 +102,6 @@ def score_interest(item, categories, keywords):
     for category in categories:
         if category in item["categories"]:
             matched_categories.append(category)
-    # 제목, 분야, 본문 단어에서 키워드 검색
     texts = [item["title"]]
     for category in item["categories"]:
         texts.append(category)
