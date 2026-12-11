@@ -4,6 +4,7 @@ import os
 import re
 import time
 import threading
+import traceback
 from datetime import datetime, timezone, timedelta, date
 from urllib.parse import urljoin, urlparse, parse_qs
 from urllib.robotparser import RobotFileParser
@@ -19,6 +20,66 @@ USER_AGENT = "WevityCourseProject/1.0"
 KST = timezone(timedelta(hours=9))
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 REFRESH_LOCK = threading.Lock()
+REFRESH_JOB_LOCK = threading.Lock()
+REFRESH_JOB = {
+    "job_id": 0, "running": False, "progress": 0,
+    "message": "", "count": None, "error": None
+}
+
+
+def get_refresh_status():
+    with REFRESH_JOB_LOCK:
+        return REFRESH_JOB.copy()
+
+
+class RefreshProgress:
+    def progress(self, value, text=""):
+        with REFRESH_JOB_LOCK:
+            REFRESH_JOB["progress"] = value
+            REFRESH_JOB["message"] = text
+
+
+def run_refresh_job(path):
+    try:
+        count = refresh_data(path, RefreshProgress())
+    except Exception as error:
+        traceback.print_exc()
+        with REFRESH_JOB_LOCK:
+            REFRESH_JOB["error"] = str(error)
+            REFRESH_JOB["message"] = "갱신 실패: 기존 데이터 유지"
+            REFRESH_JOB["running"] = False
+        print("공고 갱신 실패: " + str(error), flush=True)
+    else:
+        with REFRESH_JOB_LOCK:
+            REFRESH_JOB["count"] = count
+            REFRESH_JOB["progress"] = 1
+            REFRESH_JOB["message"] = "데이터 저장 완료"
+            REFRESH_JOB["running"] = False
+        print("공고 갱신 완료: " + str(count) + "건 저장", flush=True)
+
+
+def start_refresh_job(path):
+    with REFRESH_JOB_LOCK:
+        if REFRESH_JOB["running"]:
+            return False
+        REFRESH_JOB.update({
+            "job_id": REFRESH_JOB["job_id"] + 1,
+            "running": True, "progress": 0,
+            "message": "위비티 연결 중", "count": None, "error": None
+        })
+    try:
+        worker = threading.Thread(
+            target=run_refresh_job, args=(path,),
+            name="opportunity-refresh", daemon=True
+        )
+        worker.start()
+    except Exception as error:
+        with REFRESH_JOB_LOCK:
+            REFRESH_JOB["running"] = False
+            REFRESH_JOB["error"] = str(error)
+            REFRESH_JOB["message"] = "수집 시작 실패"
+        raise
+    return True
 
 
 def get_post_key(item):

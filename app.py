@@ -9,7 +9,7 @@ import plotly.express as px
 import streamlit as st
 
 from recommender import normalize_keywords, validate_dataset, build_results, export_csv
-from collect import refresh_data
+from collect import start_refresh_job, get_refresh_status
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 KST = timezone(timedelta(hours=9))
@@ -23,21 +23,33 @@ def load_data(path):
 
 def show_refresh_button(path):
     with st.sidebar:
-        st.subheader("공고 데이터")
-        st.caption("기본 200건으로 바로 이용할 수 있어요. 버튼을 누를 때만 위비티에서 다시 수집합니다.")
-        st.caption("수집은 10분 이상 걸릴 수 있습니다. 완료될 때까지 화면을 닫거나 다른 버튼을 누르지 마세요.")
-        if st.button("공고 새로 수집하기", key="refresh_data"):
-            progress = st.progress(0, text="위비티 연결 중")
-            try:
-                with st.spinner("새 공고를 수집하고 있습니다."):
-                    count = refresh_data(path, progress)
-            except Exception as error:
-                progress.empty()
-                st.error("갱신하지 못했습니다. 기존 데이터가 있다면 그대로 사용합니다. " + str(error))
-            else:
-                progress.empty()
-                st.success("공고 " + str(count) + "건으로 갱신했습니다.")
-                st.session_state.pop("results_file_time", None)
+        show_refresh_controls(path)
+
+
+@st.fragment(run_every="2s")
+def show_refresh_controls(path):
+    st.subheader("공고 데이터")
+    st.caption("기본 200건으로 바로 이용할 수 있어요. 버튼을 누를 때만 위비티에서 다시 수집합니다.")
+    st.caption("수집은 10분 이상 걸릴 수 있습니다. 화면 연결이 끊겨도 서버가 실행 중이면 수집을 계속합니다.")
+    status = get_refresh_status()
+    if st.button("공고 새로 수집하기", key="refresh_data", disabled=status["running"]):
+        try:
+            start_refresh_job(path)
+        except Exception as error:
+            st.error("수집을 시작하지 못했습니다: " + str(error))
+        status = get_refresh_status()
+    if status["running"]:
+        st.progress(status["progress"], text=status["message"])
+        st.caption("수집 중에도 기존 데이터로 탐색할 수 있습니다. 서버 재시작 시에는 수집이 중단될 수 있습니다.")
+    elif status["error"] is not None:
+        st.error("갱신하지 못해 기존 데이터를 유지합니다. " + status["error"])
+    elif status["count"] is not None:
+        st.success("공고 " + str(status["count"]) + "건으로 갱신했습니다.")
+    if status["job_id"] and not status["running"]:
+        if st.session_state.get("refresh_seen_job") != status["job_id"]:
+            st.session_state["refresh_seen_job"] = status["job_id"]
+            st.session_state.pop("results_file_time", None)
+            st.rerun()
 
 
 def draw_treemap(df):
